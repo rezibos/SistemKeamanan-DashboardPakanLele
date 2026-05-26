@@ -1,0 +1,272 @@
+  #include <ESP32Servo.h>
+  #include <Wire.h>
+  #include <Adafruit_GFX.h>
+  #include <Adafruit_SSD1306.h>
+  #include <WiFi.h>
+  #include <WebServer.h>
+  #include <ArduinoJson.h>
+
+  // =============================================
+  // GANTI INI SESUAI WIFI KAMU
+  const char* ssid     = "Rumah helis";
+  const char* password = "ipul1234";
+  // =============================================
+
+  #define SCREEN_WIDTH 128
+  #define SCREEN_HEIGHT 64
+  #define OLED_RESET -1
+  Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+  WebServer server(80);
+  Servo servoKu;
+
+  int pinServo   = 2;
+  int STOP_SERVO = 1500;
+  int BUKA_KANAN = 1600;
+  int TUTUP_KIRI = 1400;
+  int durasiBuka  = 250;
+  int durasiTutup = 180;
+
+  // Status saat ini
+  String statusServo = "TUTUP";
+  int feedCountHari  = 0;
+
+  // Jadwal dari web (max 10 jadwal)
+  struct Jadwal {
+    String jam;   // "06:00"
+    String aksi;  // "buka", "tutup", "buka-tutup"
+    bool aktif;
+  };
+  Jadwal daftarJadwal[10];
+  int jumlahJadwal = 0;
+
+  // =============================================
+  // OLED
+  // =============================================
+  void tampilOLED(String baris1, String baris2 = "", String baris3 = "") {
+    display.clearDisplay();
+
+    display.setTextSize(3);
+    display.setTextColor(SSD1306_WHITE);
+    int16_t x1, y1; uint16_t w, h;
+    display.getTextBounds(baris1, 0, 0, &x1, &y1, &w, &h);
+    display.setCursor((SCREEN_WIDTH - w) / 2, 4);
+    display.println(baris1);
+
+    display.drawLine(0, 38, 128, 38, SSD1306_WHITE);
+
+    display.setTextSize(1);
+    display.setCursor(0, 42);
+    display.print(baris2);
+
+    display.setTextSize(2);
+    display.getTextBounds(baris3, 0, 0, &x1, &y1, &w, &h);
+    display.setCursor((SCREEN_WIDTH - w) / 2, 48);
+    display.print(baris3);
+
+    display.display();
+  }
+
+  void tampilIP() {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.println("WiFi Terhubung!");
+    display.println("");
+    display.println("IP Address:");
+    display.setTextSize(1);
+    display.println(WiFi.localIP().toString());
+    display.println("");
+    display.println("Buka di browser:");
+    display.println("http://" + WiFi.localIP().toString());
+    display.display();
+  }
+
+  // =============================================
+  // SERVO
+  // =============================================
+  void bukaPintu() {
+    statusServo = "BUKA";
+    feedCountHari++;
+    Serial.println(">>> BUKA");
+    tampilOLED("BUKA", "Makan ke-" + String(feedCountHari), "");
+    servoKu.writeMicroseconds(BUKA_KANAN);
+    delay(durasiBuka);
+    servoKu.writeMicroseconds(STOP_SERVO);
+  }
+
+  void tutupPintu() {
+    statusServo = "TUTUP";
+    Serial.println(">>> TUTUP");
+    tampilOLED("TUTUP", "Siap menunggu", "");
+    servoKu.writeMicroseconds(TUTUP_KIRI);
+    delay(durasiTutup);
+    servoKu.writeMicroseconds(STOP_SERVO);
+  }
+
+  void stopServo() {
+    servoKu.writeMicroseconds(STOP_SERVO);
+    Serial.println(">>> STOP");
+  }
+
+  // =============================================
+  // CORS header
+  // =============================================
+  void addCORSHeaders() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+
+  // =============================================
+  // ROUTE: GET /status
+  // =============================================
+  void handleStatus() {
+    addCORSHeaders();
+    String json = "{\"status\":\"" + statusServo + "\",\"feed\":\"" + String(feedCountHari) + "\"}";
+    server.send(200, "application/json", json);
+  }
+
+  // =============================================
+  // ROUTE: GET /buka
+  // =============================================
+  void handleBuka() {
+    addCORSHeaders();
+    bukaPintu();
+    server.send(200, "application/json", "{\"ok\":true,\"status\":\"BUKA\"}");
+  }
+
+  // =============================================
+  // ROUTE: GET /tutup
+  // =============================================
+  void handleTutup() {
+    addCORSHeaders();
+    tutupPintu();
+    server.send(200, "application/json", "{\"ok\":true,\"status\":\"TUTUP\"}");
+  }
+
+  // =============================================
+  // ROUTE: GET /buka-tutup
+  // =============================================
+  void handleBukaTutup() {
+    addCORSHeaders();
+    bukaPintu();
+    delay(500);
+    tutupPintu();
+    server.send(200, "application/json", "{\"ok\":true,\"status\":\"BUKA-TUTUP\"}");
+  }
+
+  // =============================================
+  // ROUTE: GET /stop
+  // =============================================
+  void handleStop() {
+    addCORSHeaders();
+    stopServo();
+    server.send(200, "application/json", "{\"ok\":true}");
+  }
+
+  // =============================================
+  // ROUTE: POST /jadwal
+  // =============================================
+  void handleJadwal() {
+    addCORSHeaders();
+    if (!server.hasArg("plain")) {
+      server.send(400, "application/json", "{\"error\":\"no body\"}");
+      return;
+    }
+
+    String body = server.arg("plain");
+    DynamicJsonDocument doc(1024);
+    DeserializationError err = deserializeJson(doc, body);
+
+    if (err) {
+      server.send(400, "application/json", "{\"error\":\"invalid json\"}");
+      return;
+    }
+
+    jumlahJadwal = 0;
+    JsonArray arr = doc.as<JsonArray>();
+    for (JsonObject item : arr) {
+      if (jumlahJadwal >= 10) break;
+      daftarJadwal[jumlahJadwal].jam   = item["time"].as<String>();
+      daftarJadwal[jumlahJadwal].aksi  = item["action"].as<String>();
+      daftarJadwal[jumlahJadwal].aktif = item["active"].as<bool>();
+      jumlahJadwal++;
+    }
+
+    Serial.println("Jadwal diperbarui: " + String(jumlahJadwal) + " jadwal");
+    server.send(200, "application/json", "{\"ok\":true,\"count\":" + String(jumlahJadwal) + "}");
+  }
+
+  // =============================================
+  // Cek jadwal (dipanggil tiap menit di loop)
+  // =============================================
+  String lastCheckedMinute = "";
+
+  void cekJadwal() {
+    // Untuk demo pakai millis, idealnya pakai NTP
+  }
+
+  // =============================================
+  // SETUP
+  // =============================================
+  void setup() {
+    Serial.begin(115200);
+
+    Wire.begin(21, 22);
+    if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+      Serial.println("OLED tidak ditemukan!");
+      while (true);
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.println("Menghubungkan WiFi...");
+    display.println(ssid);
+    display.display();
+
+    WiFi.begin(ssid, password);
+    Serial.print("Menghubungkan ke WiFi");
+    while (WiFi.status() != WL_CONNECTED) {
+      delay(500);
+      Serial.print(".");
+    }
+
+    Serial.println("\nWiFi terhubung!");
+    Serial.println("IP: " + WiFi.localIP().toString());
+    tampilIP();
+    delay(3000);
+
+    // Register routes
+    server.on("/status",    HTTP_GET,     handleStatus);
+    server.on("/buka",      HTTP_GET,     handleBuka);
+    server.on("/tutup",     HTTP_GET,     handleTutup);
+    server.on("/buka-tutup", HTTP_GET,    handleBukaTutup);
+    server.on("/stop",      HTTP_GET,     handleStop);
+    server.on("/jadwal",    HTTP_POST,    handleJadwal);
+    server.on("/jadwal",    HTTP_OPTIONS, []() { addCORSHeaders(); server.send(200); });
+
+    server.begin();
+    Serial.println("Web server aktif!");
+
+    servoKu.setPeriodHertz(50);
+    servoKu.attach(pinServo, 500, 2400);
+    servoKu.writeMicroseconds(STOP_SERVO);
+    delay(500);
+
+    tampilOLED("SIAP", "IP:", WiFi.localIP().toString().substring(WiFi.localIP().toString().lastIndexOf('.')));
+    delay(2000);
+    tampilOLED("TUTUP", "Menunggu...", "");
+  }
+
+  // =============================================
+  // LOOP
+  // =============================================
+  void loop() {
+    server.handleClient();
+    cekJadwal();
+    delay(10);
+  }
