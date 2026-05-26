@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Pakan Lele — ESP32</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-logo">
+        <i class="ti ti-fish"></i>
+      </div>
+      <div>
+        <div class="navbar-title">Smart Feeder</div>
+        <div class="navbar-subtitle">Dashboard Pakan Lele</div>
+      </div>
+    </div>
+    <div class="navbar-right">
+      <div class="conn-indicator">
+        <div class="conn-dot" id="conn-dot"></div>
+        <span id="conn-text">Offline</span>
+      </div>
+      <div>
+        <div class="navbar-clock" id="clock">--:--</div>
+        <div class="navbar-date" id="date-display"></div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <!-- STATUS BAR -->
+    <div class="status-bar animate-in delay-1">
+      <div class="stat-card">
+        <div class="stat-icon purple"><i class="ti ti-antenna-bars-5"></i></div>
+        <div class="stat-label">Status</div>
+        <div class="stat-value" id="servo-status">TUTUP</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="ti ti-clock-hour-4"></i></div>
+        <div class="stat-label">Jadwal Aktif</div>
+        <div class="stat-value" id="jadwal-count">3</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="ti ti-bowl-filled"></i></div>
+        <div class="stat-label">Pakan Hari Ini</div>
+        <div class="stat-value" id="pakan-count">0x</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon amber"><i class="ti ti-wifi"></i></div>
+        <div class="stat-label">ESP32 IP</div>
+        <div class="stat-value" style="font-size:16px;" id="ip-display">—</div>
+      </div>
+    </div>
+
+    <!-- CONNECTION -->
+    <div class="card animate-in delay-2">
+      <div class="card-header">
+        <div class="card-header-icon"><i class="ti ti-plug-connected"></i></div>
+        <div class="card-title">Koneksi ESP32</div>
+      </div>
+      <div class="ip-row">
+        <input class="ip-input" type="text" id="esp-ip" placeholder="192.168.1.100" value="192.168.1.100" />
+        <button class="btn btn-primary" onclick="testConnect()">
+          <i class="ti ti-link"></i> Hubungkan
+        </button>
+      </div>
+    </div>
+
+    <!-- SERVO CONTROL -->
+    <div class="card animate-in delay-3">
+      <div class="card-header">
+        <div class="card-header-icon"><i class="ti ti-settings-auto"></i></div>
+        <div class="card-title">Kontrol Servo</div>
+      </div>
+      <div class="servo-vis">
+        <div class="tank-wrapper">
+          <div class="tank">
+            <div class="feeder-arm" id="feeder-arm">
+              <i class="ti ti-arrow-down"></i>
+            </div>
+            <div class="pellets" id="pellets">
+              <div class="pellet"></div>
+              <div class="pellet"></div>
+              <div class="pellet"></div>
+              <div class="pellet"></div>
+              <div class="pellet"></div>
+            </div>
+            <div class="water">
+              <span class="fish">🐟</span>
+              <span class="fish">🐟</span>
+            </div>
+          </div>
+          <div class="tank-label" id="tank-label">Pintu Tertutup</div>
+        </div>
+      </div>
+      <div class="control-row">
+        <button class="btn btn-open" onclick="sendCmd('buka')">
+          <i class="ti ti-door-enter"></i> Buka
+        </button>
+        <button class="btn btn-close" onclick="sendCmd('tutup')">
+          <i class="ti ti-door-exit"></i> Tutup
+        </button>
+        <button class="btn btn-outline" onclick="sendCmd('buka-tutup')">
+          <i class="ti ti-arrows-exchange"></i> Buka-Tutup
+        </button>
+      </div>
+    </div>
+
+    <!-- SCHEDULE -->
+    <div class="card animate-in delay-4">
+      <div class="card-header">
+        <div class="card-header-icon"><i class="ti ti-calendar-clock"></i></div>
+        <div class="card-title">Jadwal Pakan</div>
+      </div>
+      <div class="schedule-list" id="schedule-list"></div>
+      <div class="divider"></div>
+      <div class="section-label">Tambah Jadwal Baru</div>
+      <div class="add-form">
+        <div class="form-group">
+          <label>Waktu</label>
+          <input class="form-input" type="text" id="inp-time" placeholder="07:00" />
+        </div>
+        <div class="form-group">
+          <label>Aksi</label>
+          <select class="form-input" id="inp-action">
+            <option value="buka">Buka (Kasih Makan)</option>
+            <option value="tutup">Tutup Saja</option>
+            <option value="buka-tutup">Buka lalu Tutup</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="addSchedule()" style="white-space:nowrap;">
+          <i class="ti ti-plus"></i> Tambah
+        </button>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="card animate-in delay-5">
+      <div class="card-header">
+        <div class="card-header-icon"><i class="ti ti-terminal-2"></i></div>
+        <div class="card-title">Log Aktivitas</div>
+      </div>
+      <div class="log-box" id="log-box">
+        <div class="log-line"><span class="log-time">--:--:--</span> Sistem dimulai. Menunggu koneksi ESP32...</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Dibuat dengan <span>&#x2764;</span> untuk budidaya lele — <span>ESP32 Smart Feeder</span>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
