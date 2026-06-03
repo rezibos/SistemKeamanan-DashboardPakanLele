@@ -5,6 +5,7 @@
   #include <WiFi.h>
   #include <WebServer.h>
   #include <ArduinoJson.h>
+  #include <time.h>
 
   // =============================================
   // GANTI INI SESUAI WIFI KAMU
@@ -30,6 +31,8 @@
   // Status saat ini
   String statusServo = "TUTUP";
   int feedCountHari  = 0;
+  bool waktuSiap = false;
+  unsigned long lastOLEDUpdate = 0;
 
   // Jadwal dari web (max 10 jadwal)
   struct Jadwal {
@@ -43,6 +46,73 @@
   // =============================================
   // OLED
   // =============================================
+  String namaHari(int hari) {
+    const char* hariList[] = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+    return String(hariList[hari]);
+  }
+
+  String formatTanggal(const struct tm& waktu) {
+    char tanggal[16];
+    sprintf(tanggal, "%02d/%02d/%04d", waktu.tm_mday, waktu.tm_mon + 1, waktu.tm_year + 1900);
+    return String(tanggal);
+  }
+
+  String formatJam(const struct tm& waktu) {
+    char jam[9];
+    sprintf(jam, "%02d:%02d:%02d", waktu.tm_hour, waktu.tm_min, waktu.tm_sec);
+    return String(jam);
+  }
+
+  bool ambilWaktu(struct tm& waktu) {
+    return getLocalTime(&waktu, 100);
+  }
+
+  void tampilStatusOLED() {
+    struct tm waktu;
+
+    display.clearDisplay();
+    display.setTextColor(SSD1306_WHITE);
+
+    if (waktuSiap && ambilWaktu(waktu)) {
+      display.setTextSize(1);
+      display.setCursor(0, 0);
+      display.print(namaHari(waktu.tm_wday));
+      display.print(", ");
+      display.print(formatTanggal(waktu));
+
+      display.setTextSize(2);
+      String jam = formatJam(waktu);
+      int16_t x1, y1; uint16_t w, h;
+      display.getTextBounds(jam, 0, 0, &x1, &y1, &w, &h);
+      display.setCursor((SCREEN_WIDTH - w) / 2, 14);
+      display.print(jam);
+    } else {
+      display.setTextSize(1);
+      display.setCursor(0, 0);
+      display.print("Sinkron waktu...");
+      display.setTextSize(2);
+      display.setCursor(12, 16);
+      display.print("--:--:--");
+    }
+
+    display.drawLine(0, 40, 128, 40, SSD1306_WHITE);
+    display.setTextSize(1);
+    display.setCursor(0, 45);
+    display.print("Status: ");
+    display.print(statusServo);
+    display.setCursor(0, 56);
+    display.print("Pakan hari ini: ");
+    display.print(feedCountHari);
+
+    display.display();
+  }
+
+  void updateOLEDRealtime() {
+    if (millis() - lastOLEDUpdate < 1000) return;
+    lastOLEDUpdate = millis();
+    tampilStatusOLED();
+  }
+
   void tampilOLED(String baris1, String baris2 = "", String baris3 = "") {
     display.clearDisplay();
 
@@ -208,6 +278,31 @@
     // Untuk demo pakai millis, idealnya pakai NTP
   }
 
+  void sinkronWaktu() {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.println("Sinkron waktu NTP...");
+    display.display();
+
+    configTime(7 * 3600, 0, "pool.ntp.org", "time.google.com", "time.nist.gov");
+
+    struct tm waktu;
+    for (int i = 0; i < 20; i++) {
+      if (ambilWaktu(waktu)) {
+        waktuSiap = true;
+        Serial.println("Waktu tersinkron: " + namaHari(waktu.tm_wday) + ", " + formatTanggal(waktu) + " " + formatJam(waktu));
+        return;
+      }
+      delay(500);
+      Serial.print(".");
+    }
+
+    waktuSiap = false;
+    Serial.println("\nGagal sinkron waktu NTP");
+  }
+
   // =============================================
   // SETUP
   // =============================================
@@ -239,6 +334,7 @@
     Serial.println("IP: " + WiFi.localIP().toString());
     tampilIP();
     delay(3000);
+    sinkronWaktu();
 
     // Register routes
     server.on("/status",    HTTP_GET,     handleStatus);
@@ -259,7 +355,7 @@
 
     tampilOLED("SIAP", "IP:", WiFi.localIP().toString().substring(WiFi.localIP().toString().lastIndexOf('.')));
     delay(2000);
-    tampilOLED("TUTUP", "Menunggu...", "");
+    tampilStatusOLED();
   }
 
   // =============================================
@@ -268,5 +364,6 @@
   void loop() {
     server.handleClient();
     cekJadwal();
+    updateOLEDRealtime();
     delay(10);
   }

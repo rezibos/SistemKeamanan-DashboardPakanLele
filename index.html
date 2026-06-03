@@ -68,14 +68,40 @@
       </div>
       <div class="ip-row">
         <input class="ip-input" type="text" id="esp-ip" placeholder="192.168.1.100" value="192.168.1.100" />
-        <button class="btn btn-primary" onclick="testConnect()">
+        <button type="button" class="btn btn-primary" onclick="testConnect()">
           <i class="ti ti-link"></i> Hubungkan
         </button>
       </div>
     </div>
 
-    <!-- SERVO CONTROL -->
+    <!-- FIREBASE -->
     <div class="card animate-in delay-3">
+      <div class="card-header">
+        <div class="card-header-icon"><i class="ti ti-database"></i></div>
+        <div class="card-title">Penyimpanan Firebase</div>
+      </div>
+      <div class="firebase-status-row">
+        <div class="firebase-state">
+          <span class="firebase-dot" id="firebase-dot"></span>
+          <span id="firebase-text">Belum dikonfigurasi</span>
+        </div>
+        <input class="form-input firebase-id-input" type="text" id="firebase-device-id" value="kolam-lele-utama" aria-label="ID perangkat Firebase" />
+      </div>
+      <div class="control-row compact">
+        <button type="button" class="btn btn-primary" onclick="connectFirebase()">
+          <i class="ti ti-cloud-up"></i> Hubungkan
+        </button>
+        <button type="button" class="btn btn-outline" onclick="saveNowToFirebase()">
+          <i class="ti ti-device-floppy"></i> Simpan
+        </button>
+        <button type="button" class="btn btn-outline" onclick="loadLatestFromFirebase()">
+          <i class="ti ti-refresh"></i> Muat
+        </button>
+      </div>
+    </div>
+
+    <!-- SERVO CONTROL -->
+    <div class="card animate-in delay-4">
       <div class="card-header">
         <div class="card-header-icon"><i class="ti ti-settings-auto"></i></div>
         <div class="card-title">Kontrol Servo</div>
@@ -102,20 +128,20 @@
         </div>
       </div>
       <div class="control-row">
-        <button class="btn btn-open" onclick="sendCmd('buka')">
+        <button type="button" class="btn btn-open" id="btn-open" onclick="sendCmd('buka')">
           <i class="ti ti-door-enter"></i> Buka
         </button>
-        <button class="btn btn-close" onclick="sendCmd('tutup')">
+        <button type="button" class="btn btn-close" id="btn-close" onclick="sendCmd('tutup')" disabled>
           <i class="ti ti-door-exit"></i> Tutup
         </button>
-        <button class="btn btn-outline" onclick="sendCmd('buka-tutup')">
+        <button type="button" class="btn btn-outline" id="btn-cycle" onclick="sendCmd('buka-tutup')">
           <i class="ti ti-arrows-exchange"></i> Buka-Tutup
         </button>
       </div>
     </div>
 
     <!-- SCHEDULE -->
-    <div class="card animate-in delay-4">
+    <div class="card animate-in delay-5">
       <div class="card-header">
         <div class="card-header-icon"><i class="ti ti-calendar-clock"></i></div>
         <div class="card-title">Jadwal Pakan</div>
@@ -136,7 +162,7 @@
             <option value="buka-tutup">Buka lalu Tutup</option>
           </select>
         </div>
-        <button class="btn btn-primary" onclick="addSchedule()" style="white-space:nowrap;">
+        <button type="button" class="btn btn-primary" onclick="addSchedule()" style="white-space:nowrap;">
           <i class="ti ti-plus"></i> Tambah
         </button>
       </div>
@@ -161,6 +187,9 @@
   <!-- TOAST -->
   <div class="toast-container" id="toast-container"></div>
 
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

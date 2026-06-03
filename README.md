@@ -11,6 +11,7 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 - **Monitoring Status** — Pantau koneksi ESP32, jumlah pakan hari ini, dan jadwal aktif
 - **Visualisasi Interaktif** — Animasi servo dan pakan yang jatuh ke kolam
 - **Log Aktivitas** — Riwayat lengkap semua aksi dan perubahan sistem
+- **Firebase Realtime Database** — Sinkron data jadwal, IP ESP32, status servo, jumlah pakan, dan log aktivitas
 - **Responsive Design** — Bekerja optimal di desktop, tablet, dan mobile
 - **Status Koneksi Real-time** — Indikator koneksi ESP32 dengan notifikasi toast
 
@@ -29,6 +30,7 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 | **HTML5**                | Struktur markup semantic                                     |
 | **CSS3**                 | Styling modern dengan gradien, animasi smooth, dan responsif |
 | **JavaScript (Vanilla)** | Logic interaktif tanpa framework                             |
+| **Firebase Realtime Database** | Database cloud untuk menyimpan dan sinkron data dashboard |
 | **ESP32**                | Mikrokontroler IoT untuk kontrol servo                       |
 | **Tabler Icons**         | Icon library modern untuk UI                                 |
 | **Google Fonts (Inter)** | Typography profesional                                       |
@@ -41,6 +43,7 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 - ESP32 dengan firmware HTTP server
 - Koneksi yang sama pada jaringan WiFi lokal
 - IP address ESP32 yang dapat dijangkau
+- Project Firebase dengan Realtime Database aktif
 
 ---
 
@@ -50,21 +53,53 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 
 - Nyalakan ESP32 dan pastikan terhubung ke jaringan WiFi
 - Catat IP address ESP32 (biasanya di serial monitor)
-- Buka aplikasi di browser: `http://localhost` atau sesuai host
+- Jalankan server lokal dari folder project, contoh: `python3 -m http.server 8000`
+- Buka aplikasi di browser: `http://localhost:8000`
 
-### 2. **Koneksi dengan ESP32**
+### 2. **Setup Firebase**
+
+- Buat project di [Firebase Console](https://console.firebase.google.com/)
+- Tambahkan aplikasi **Web app**
+- Copy config Firebase ke file `firebase-config.js`
+- Aktifkan **Realtime Database**
+- Pastikan config di `firebase-config.js` punya `databaseURL`
+- Untuk demo lokal, gunakan rules sementara ini:
+
+```js
+{
+  "rules": {
+    "smartFeederDevices": {
+      "$deviceId": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
+```
+
+> Rules di atas hanya untuk demo/pengujian. Untuk produksi, tambahkan Authentication dan batasi akses per user/perangkat.
+
+### 3. **Koneksi dengan ESP32**
 
 - Masukkan IP address ESP32 di field "Koneksi ESP32"
 - Klik tombol **"Hubungkan"**
 - Tunggu hingga status berubah menjadi **"Online"** ✅
 
-### 3. **Kontrol Manual**
+### 4. **Koneksi Firebase**
+
+- Pastikan `firebase-config.js` sudah diisi
+- Isi ID perangkat, contoh: `kolam-lele-utama`
+- Klik **"Hubungkan"**
+- Setelah tersambung, perubahan jadwal/status akan tersimpan otomatis
+
+### 5. **Kontrol Manual**
 
 - **Buka** — Membuka pintu pemberi pakan
 - **Tutup** — Menutup pintu pemberi pakan
 - **Buka-Tutup** — Membuka lalu menutup otomatis
 
-### 4. **Buat Jadwal Pakan**
+### 6. **Buat Jadwal Pakan**
 
 - Isi waktu dalam format `HH:MM` (contoh: `07:00`)
 - Pilih aksi yang diinginkan:
@@ -75,7 +110,7 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 - Gunakan toggle untuk mengaktifkan/menonaktifkan jadwal
 - Klik ikon trash untuk menghapus jadwal
 
-### 5. **Monitor Sistem**
+### 7. **Monitor Sistem**
 
 - **Status** — Kondisi servo terkini (BUKA/TUTUP)
 - **Jadwal Aktif** — Jumlah jadwal yang sedang aktif
@@ -89,6 +124,7 @@ Aplikasi web dashboard untuk sistem pemberian pakan otomatis pada kolam budidaya
 ```
 APLIKASI PAKAN LELE/
 ├── index.html       # File markup HTML
+├── firebase-config.js # Config Firebase Web SDK
 ├── script.js        # Logika aplikasi JavaScript
 ├── style.css        # Styling dan animasi
 └── README.md        # File dokumentasi ini
@@ -97,6 +133,7 @@ APLIKASI PAKAN LELE/
 ### Penjelasan File
 
 - **index.html** — Struktur halaman dengan navbar, status bar, card untuk kontrol servo, jadwal, dan log aktivitas
+- **firebase-config.js** — Tempat menaruh config Firebase dari Firebase Console
 - **script.js** — Handling koneksi ESP32, manajemen jadwal, animasi UI, dan komunikasi HTTP
 - **style.css** — Design system lengkap dengan CSS custom properties, animasi smooth, dan responsive grid
 
@@ -128,14 +165,18 @@ Aplikasi ini berkomunikasi dengan ESP32 melalui endpoint berikut:
 
 ## 🎯 Data yang Disimpan
 
-Aplikasi menyimpan data di **localStorage browser**:
+Aplikasi menyimpan data di **Firebase Realtime Database** saat config sudah valid. Jika Firebase belum diisi atau internet tidak tersedia, aplikasi tetap menyimpan cadangan di **localStorage browser**.
 
 - Daftar jadwal pemberian pakan
 - Setting IP address ESP32
 - Status servo terakhir
 - Jumlah pemberian pakan hari ini
+- Log aktivitas
 
-> **Catatan**: Data akan hilang jika cache browser dihapus. Untuk penyimpanan permanen, sinkronkan dengan database di server.
+Path Realtime Database yang digunakan:
+
+- `smartFeederDevices/{deviceId}` untuk data utama dashboard
+- `smartFeederDevices/{deviceId}/logs/{pushId}` untuk log aktivitas
 
 ---
 
